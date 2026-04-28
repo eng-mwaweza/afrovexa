@@ -1,5 +1,7 @@
 from django.contrib import admin
 from .models import Post, Comment
+from django_ckeditor_5.widgets import CKEditor5Widget
+from django.db import models
 
 @admin.register(Post)
 class PostAdmin(admin.ModelAdmin):
@@ -9,6 +11,11 @@ class PostAdmin(admin.ModelAdmin):
     prepopulated_fields = {'slug': ('title',)}
     readonly_fields = ['views_count']
     date_hierarchy = 'created_at'
+    
+    # Add this to use CKEditor 5 widget for the content field
+    formfield_overrides = {
+        models.TextField: {'widget': CKEditor5Widget(config_name='default')},
+    }
 
 @admin.register(Comment)
 class CommentAdmin(admin.ModelAdmin):

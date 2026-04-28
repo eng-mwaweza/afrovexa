@@ -1,6 +1,6 @@
 from rest_framework import generics, permissions, filters
 from rest_framework.response import Response
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
 from django.db.models import Q
 from .models import BlogPost, BlogCategory, BlogComment
 from .serializers import (
@@ -55,10 +55,11 @@ class BlogPostDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
 class BlogCategoryListAPIView(generics.ListAPIView):
     queryset = BlogCategory.objects.all()
     serializer_class = BlogCategorySerializer
+    permission_classes = [permissions.AllowAny]  # Add this
 
 class BlogCommentCreateAPIView(generics.CreateAPIView):
     serializer_class = BlogCommentSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated]  # Keep this for comments
     
     def perform_create(self, serializer):
         post_id = self.kwargs.get('post_id')
@@ -66,6 +67,7 @@ class BlogCommentCreateAPIView(generics.CreateAPIView):
         serializer.save(user=self.request.user, post=post)
 
 @api_view(['POST'])
+@permission_classes([permissions.AllowAny])  # THIS IS THE FIX!
 def like_blog_post(request, slug):
     """Like/unlike a blog post"""
     try:

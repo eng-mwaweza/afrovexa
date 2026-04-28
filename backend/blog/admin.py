@@ -1,14 +1,15 @@
 from django.contrib import admin
 from django import forms
 from .models import BlogPost, BlogCategory, BlogComment
+from django_ckeditor_5.widgets import CKEditor5Widget
 
-# Use a simple Textarea for now (we'll add CKEditor later if needed)
+# Use CKEditor 5 widget for the content field
 class BlogPostForm(forms.ModelForm):
     class Meta:
         model = BlogPost
         fields = '__all__'
         widgets = {
-            'content': forms.Textarea(attrs={'rows': 20, 'cols': 80, 'class': 'monospace'}),
+            'content': CKEditor5Widget(config_name='default', attrs={'class': 'ckeditor5-widget'}),
         }
 
 @admin.register(BlogCategory)

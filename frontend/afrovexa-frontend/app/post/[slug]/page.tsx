@@ -34,13 +34,16 @@ export default function PostPage() {
     );
   }
   
+  // Get the image URL from the correct field
+  const imageUrl = post.display_image || post.image_url;
+  
   return (
     <>
       <SEO
         title={post.title}
         description={post.excerpt || post.content?.substring(0, 160)}
         canonicalUrl={`/post/${post.slug}`}
-        image={post.image_url}
+        image={imageUrl}
         publishedTime={post.created_at}
         updatedTime={post.updated_at}
         author={post.author_name}
@@ -78,12 +81,17 @@ export default function PostPage() {
           </div>
         </header>
         
-        {post.image_url && (
+        {/* Updated image display - uses display_image field */}
+        {imageUrl && (
           <div className="mb-8 rounded-lg overflow-hidden">
             <img 
-              src={post.image_url} 
+              src={imageUrl} 
               alt={post.title}
               className="w-full h-auto object-cover"
+              onError={(e) => {
+                console.error('Image failed to load:', imageUrl);
+                e.currentTarget.style.display = 'none';
+              }}
             />
           </div>
         )}

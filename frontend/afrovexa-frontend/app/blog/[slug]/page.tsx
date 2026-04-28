@@ -1,8 +1,9 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
+import { useState } from 'react';
 import SEO from '@/components/SEO';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
@@ -10,13 +11,62 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/a
 export default function BlogPostPage() {
   const params = useParams();
   const slug = params.slug as string;
+  const queryClient = useQueryClient();
+  const [isLiking, setIsLiking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   
-  const { data: post, isLoading } = useQuery({
+  const { data: post, isLoading, refetch } = useQuery({
     queryKey: ['blog-post', slug],
     queryFn: async () => {
-      const res = await fetch(`${API_BASE_URL}/blog/${slug}/`);
-      if (!res.ok) throw new Error('Post not found');
-      return res.json();
+      try {
+        const res = await fetch(`${API_BASE_URL}/blog/${slug}/`);
+        if (!res.ok) throw new Error('Post not found');
+        return res.json();
+      } catch (err) {
+        console.error('Error fetching post:', err);
+        throw err;
+      }
+    },
+  });
+  
+  // Like mutation
+  const likeMutation = useMutation({
+    mutationFn: async () => {
+      setIsLiking(true);
+      setError(null);
+      try {
+        const res = await fetch(`${API_BASE_URL}/blog/${slug}/like/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+        });
+        
+        if (!res.ok) {
+          const errorData = await res.json().catch(() => ({}));
+          throw new Error(errorData.error || 'Failed to like');
+        }
+        return res.json();
+      } catch (err) {
+        console.error('Like API error:', err);
+        throw err;
+      }
+    },
+    onSuccess: (data) => {
+      // Update the post data with new like count
+      queryClient.setQueryData(['blog-post', slug], (oldData: any) => ({
+        ...oldData,
+        likes_count: data.likes,
+      }));
+      setIsLiking(false);
+    },
+    onError: (err: Error) => {
+      console.error('Error liking post:', err);
+      setError(err.message);
+      setIsLiking(false);
+      
+      // Auto-hide error after 3 seconds
+      setTimeout(() => setError(null), 3000);
     },
   });
   
@@ -24,12 +74,24 @@ export default function BlogPostPage() {
     queryKey: ['related-posts', post?.category],
     enabled: !!post,
     queryFn: async () => {
-      const res = await fetch(`${API_BASE_URL}/blog/?category=${post.category_slug || post.category}`);
-      const data = await res.json();
-      const posts = Array.isArray(data) ? data : data.results || [];
-      return posts.filter((p: any) => p.slug !== slug).slice(0, 3);
+      try {
+        const res = await fetch(`${API_BASE_URL}/blog/?category=${post.category_slug || post.category}`);
+        const data = await res.json();
+        const posts = Array.isArray(data) ? data : data.results || [];
+        return posts.filter((p: any) => p.slug !== slug).slice(0, 3);
+      } catch (err) {
+        console.error('Error fetching related posts:', err);
+        return [];
+      }
     },
   });
+  
+  // Handle like click
+  const handleLike = () => {
+    if (!isLiking) {
+      likeMutation.mutate();
+    }
+  };
   
   if (isLoading) {
     return (
@@ -70,9 +132,11 @@ export default function BlogPostPage() {
         
         <header className="mb-8">
           <div className="flex items-center gap-2 mb-4">
-            <span className="text-sm text-blue-600 bg-blue-50 px-3 py-1 rounded-full">
-              {post.category_name}
-            </span>
+            <Link href={`/blog?category=${post.category_slug || post.category}`}>
+              <span className="text-sm text-blue-600 bg-blue-50 px-3 py-1 rounded-full hover:bg-blue-100 cursor-pointer">
+                {post.category_name}
+              </span>
+            </Link>
             <span className="text-sm text-gray-500">
               {post.read_time || 5} min read
             </span>
@@ -80,7 +144,7 @@ export default function BlogPostPage() {
           <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">
             {post.title}
           </h1>
-          <div className="flex items-center justify-between text-gray-600">
+          <div className="flex flex-wrap items-center justify-between text-gray-600 gap-4">
             <div className="flex items-center gap-2">
               <span>By {post.author_name}</span>
               <span>•</span>
@@ -88,12 +152,29 @@ export default function BlogPostPage() {
             </div>
             <div className="flex items-center gap-4">
               <span>👁️ {post.views_count || 0} views</span>
-              <button className="hover:text-red-500 transition">
-                ❤️ {post.likes_count || 0}
+              <button 
+                onClick={handleLike}
+                disabled={isLiking}
+                className={`flex items-center gap-1 px-3 py-1 rounded-full transition ${
+                  isLiking 
+                    ? 'opacity-50 cursor-not-allowed' 
+                    : 'hover:bg-red-50 hover:text-red-500'
+                }`}
+              >
+                <span className="text-xl">
+                  {isLiking ? '⏳' : '❤️'}
+                </span>
+                <span>{post.likes_count || 0}</span>
               </button>
             </div>
           </div>
         </header>
+        
+        {error && (
+          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
+            {error}
+          </div>
+        )}
         
         {post.featured_image && (
           <div className="mb-8 rounded-lg overflow-hidden">
@@ -101,6 +182,10 @@ export default function BlogPostPage() {
               src={post.featured_image} 
               alt={post.image_alt_text || post.title}
               className="w-full h-auto object-cover"
+              onError={(e) => {
+                console.error('Image failed to load:', post.featured_image);
+                e.currentTarget.style.display = 'none';
+              }}
             />
           </div>
         )}
@@ -135,11 +220,16 @@ export default function BlogPostPage() {
                 <Link href={`/blog/${related.slug}`} key={related.id}>
                   <div className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-xl transition">
                     {related.featured_image && (
-                      <img 
-                        src={related.featured_image} 
-                        alt={related.title}
-                        className="w-full h-32 object-cover"
-                      />
+                      <div className="h-32 overflow-hidden">
+                        <img 
+                          src={related.featured_image} 
+                          alt={related.title}
+                          className="w-full h-full object-cover hover:scale-105 transition"
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                          }}
+                        />
+                      </div>
                     )}
                     <div className="p-4">
                       <h4 className="font-semibold text-gray-900 line-clamp-2">

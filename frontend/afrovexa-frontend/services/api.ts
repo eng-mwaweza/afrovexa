@@ -1,6 +1,7 @@
 import axios from 'axios';
 
-const API_BASE_URL = 'http://localhost:8000/api';
+// HARDCODED FOR PRODUCTION TESTING
+const API_BASE_URL = 'https://afrovexa-backend.vercel.app/api';
 
 const api = axios.create({
   baseURL: API_BASE_URL,

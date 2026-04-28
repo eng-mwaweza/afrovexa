@@ -1,7 +1,7 @@
 from django.db import models
 from django.utils.text import slugify
 from django.contrib.auth import get_user_model
-from django_ckeditor_5.fields import CKEditor5Field  # Use this for CKEditor 5
+from django_ckeditor_5.fields import CKEditor5Field
 
 User = get_user_model()
 
@@ -23,6 +23,7 @@ class BlogCategory(models.Model):
     
     def __str__(self):
         return self.name
+
 
 class BlogPost(models.Model):
     STATUS_CHOICES = [
@@ -68,7 +69,6 @@ class BlogPost(models.Model):
         
         # Calculate read time (approx 200 words per minute)
         import re
-        from html import unescape
         # Remove HTML tags for word count
         clean_text = re.sub(r'<[^>]+>', '', self.content)
         word_count = len(clean_text.split())
@@ -82,6 +82,7 @@ class BlogPost(models.Model):
     
     def __str__(self):
         return self.title
+
 
 class BlogComment(models.Model):
     post = models.ForeignKey(BlogPost, on_delete=models.CASCADE, related_name='comments')

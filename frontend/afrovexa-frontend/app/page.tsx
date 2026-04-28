@@ -78,9 +78,10 @@ export default function Home() {
           {posts.map((post: any) => (
             <Link href={`/post/${post.slug}`} key={post.id}>
               <div className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-xl transition-shadow cursor-pointer h-full flex flex-col">
-                {post.image_url && (
+                {/* ✅ FIXED: Use display_image instead of image_url */}
+                {post.display_image && (
                   <img 
-                    src={post.image_url} 
+                    src={post.display_image} 
                     alt={post.title} 
                     className="w-full h-48 object-cover"
                     onError={(e) => {
